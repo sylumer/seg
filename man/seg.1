@@ -1,0 +1,185 @@
+.TH SEG 1 "2026-07-20" "seg 1.0.0" "User Commands"
+.SH NAME
+seg \- deterministic, seed-driven sound-effect generator
+.SH SYNOPSIS
+.B seg
+.RI [ seed ]
+.RB [ \-o
+.IR file.mp3 ]
+.RB [ \-c
+.IR config.txt ]
+.br
+.B seg
+.RB { \-v | \-\-version }
+.SH DESCRIPTION
+.B seg
+turns a seed number into a unique short sound effect. The same seed always
+produces the same sound; omitting the seed produces a random one, and the
+seed used is printed to standard output so the sound can be reproduced
+later.
+.PP
+Each sound is synthesised from a waveform (sine, pulse, or FM), pitch
+movement (glide, vibrato), tremolo, noise, echo, reverb, distortion, and an
+amplitude envelope. All of these choices are derived deterministically from
+the seed via a single pseudo-random number stream, so identical seeds always
+yield identical audio.
+.PP
+By default the generated sound is written to a temporary WAV file and played
+with
+.BR afplay (1).
+If
+.B \-o
+is given, the sound is instead encoded to an MP3 file using
+.BR ffmpeg (1),
+which must be installed and available on
+.BR PATH .
+.SH OPTIONS
+.TP
+.RI [ seed ]
+An integer seed to use. May be given as a positional argument, supplied via
+a config file (see
+.BR \-c ),
+or piped in on standard input, e.g.\&
+.RB ` "echo 12345 | seg" '.
+If no seed is supplied by any of these means, a random 32-bit seed is read
+from
+.IR /dev/urandom .
+.TP
+.BR \-o ", " \-\-output " " \fIfile.mp3\fR
+Save the generated sound to
+.I file.mp3
+instead of playing it. Requires
+.BR ffmpeg (1)
+to be installed.
+.TP
+.BR \-c ", " \-\-config " " \fIconfig.txt\fR
+Load a simple INI-style text file of
+.RI \fIkey\fB:\ \fIvalue
+pairs to override selected synthesis parameters. Recognised keys are:
+.RS
+.TP
+.B seed
+Overrides the seed (equivalent to the positional argument).
+.TP
+.B f0
+Base oscillator frequency, in Hz.
+.TP
+.B reverb
+Reverb room size.
+.TP
+.B echo
+Echo delay parameter.
+.TP
+.B drive
+Distortion drive amount.
+.RE
+.IP
+Keys are matched case-insensitively; unrecognised keys are ignored.
+.TP
+.BR \-v ", " \-\-version
+Print the program version and exit.
+.SH EXIT STATUS
+.B seg
+exits 0 on success. It exits with a non-zero status if an option is
+malformed (e.g.\&
+.B \-o
+or
+.B \-c
+given without a filename), if memory cannot be allocated, if the temporary
+WAV file cannot be written, or if a random seed cannot be read from
+.IR /dev/urandom .
+.SH EXAMPLES
+Play a random sound and note the printed seed:
+.RS
+.nf
+\fBseg\fR
+\fB12345\fR
+.fi
+.RE
+.PP
+Replay the exact same sound later:
+.RS
+.nf
+\fBseg 12345\fR
+.fi
+.RE
+.PP
+Save a specific seed's sound as an MP3:
+.RS
+.nf
+\fBseg 12345 \-o my-sound.mp3\fR
+.fi
+.RE
+.PP
+Save a random sound as an MP3:
+.RS
+.nf
+\fBseg \-o random-sound.mp3\fR
+.fi
+.RE
+.PP
+Bias a sound toward a spacious, clean feel using a config file:
+.RS
+.nf
+\fB$ cat calm.txt\fR
+reverb: 1.2
+echo: 0.0
+drive: 0.5
+\fB$ seg \-c calm.txt \-o ambient.mp3\fR
+.fi
+.RE
+.PP
+Supply a seed via standard input:
+.RS
+.nf
+\fBecho 54321 | seg\fR
+.fi
+.RE
+.SH FILES
+.TP
+.I /tmp/sound_effect.wav
+Temporary WAV file used for playback or as the source for MP3 encoding.
+.SH ENVIRONMENT
+.B seg
+itself uses no environment variables, but relies on
+.B PATH
+to locate
+.BR afplay (1)
+and, when
+.B \-o
+is used,
+.BR ffmpeg (1).
+.SH DIAGNOSTICS
+.TP
+.B "Error: \-o requires a filename"
+The
+.B \-o
+/
+.B \-\-output
+option was given without a following filename argument.
+.TP
+.B "Error: \-c requires a filename"
+The
+.B \-c
+/
+.B \-\-config
+option was given without a following filename argument.
+.TP
+.B "Random seed generation failed"
+.I /dev/urandom
+could not be read to generate a seed.
+.SH BUGS
+The stereo widening effect does not produce a true stereo file; the WAV
+writer emits mono audio only, with a short delayed copy mixed in to widen
+the perceived image.
+.SH SEE ALSO
+.BR afplay (1),
+.BR ffmpeg (1)
+.PP
+Further documentation is available in the project's
+.I docs/user\ guide.md
+and
+.I docs/developer\ notes.md
+files.
+.SH AUTHOR
+See the project source and documentation for authorship details.
