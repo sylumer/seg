@@ -191,3 +191,30 @@ If `ffmpeg` is installed, also verify MP3 export:
 ```bash
 ./seg 12345 -o test.mp3 && ls -l test.mp3
 ```
+
+---
+
+## Annex A: Config File Keys — Full Reference
+
+Detail behind the summary in §5, covering every key `parse_config()`
+recognises, its parsing, and its effective range once applied.
+
+| Key (case-insensitive) | Parsed as | Overrides | Accepted / effective range | Notes |
+|---|---|---|---|---|
+| `seed` | `atoi(val)` → `int` | Sound seed | Full 32-bit signed range: `-2147483648` to `2147483647` | Same `-1` sentinel quirk as the CLI seed — a config value of `-1` is indistinguishable from "unspecified" and falls through to a random seed. Config parsing runs *after* CLI parsing, so this key overwrites a CLI-supplied seed. |
+| `f0` | `atof(val)` → `float` | Base oscillator frequency `f0` (normally randomized 130–900 Hz) | Any value `> 0` is applied verbatim, no upper bound and no clamping | `if (params[0] > 0) f0 = params[0];`. Zero, negative, or non-numeric (`atof` → `0`) values are silently ignored, keeping the RNG-derived value. |
+| `reverb` | `atof(val)` → `float` | Reverb `room` size (normally randomized 0.6–1.8) | Any value `> 0` accepted, no clamp | `if (params[1] > 0) room = params[1];`. Only audible if `do_rev` was already true (70% chance from the RNG) — this key cannot force reverb on. |
+| `echo` | `atof(val)` → `float` | Echo delay time (normally randomized 0.06–0.32s) | Any value `> 0`; used as the *upper bound* of a re-randomized range `[value×0.5, value]` | `echo_delay = rng_frange(&rng, params[2]*0.5f, params[2]);` — doesn't set delay exactly, re-rolls within half the given value. Also gated by `do_echo` (60% RNG chance). |
+| `drive` | `atof(val)` → `float` | Distortion `drive` amount (normally randomized 1.5–5.0) | Any value `> 0`, no clamp | `if (params[3] > 0) drive = params[3];`. Only audible if `do_dist` was already true (35% RNG chance) — this key cannot force distortion on. |
+
+Parser format constraints (independent of key values):
+
+- Each line must match `key: value` (colon + single space) — `sscanf(line, "%[^:]: %s", key, val)`.
+- `key`/`val` buffers are 64/63 usable chars; `%s` has no width limit in the
+  format string, so an oversized `val` token is a stack buffer overflow risk,
+  not just a truncation.
+- `val` is read with `%s`, so it stops at the first whitespace — no
+  quoted/spaced values.
+- Unrecognised keys are silently ignored.
+- `fgets` reads in 127-byte chunks (`char line[128]`); a line longer than that
+  can split across two reads and misparse.
